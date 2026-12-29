@@ -25,6 +25,7 @@ export function AudioPage() {
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [activeAudioUrl, setActiveAudioUrl] = useState<string | null>(null);
+  const [activeAudioId, setActiveAudioId] = useState<string | null>(null);
   const [activeAudioTitle, setActiveAudioTitle] = useState<string>("");
 
   const isDemoMode = appMode === "demo";
@@ -111,6 +112,7 @@ export function AudioPage() {
       if (activeAudioUrl) URL.revokeObjectURL(activeAudioUrl);
       const url = URL.createObjectURL(blob);
       setActiveAudioUrl(url);
+      setActiveAudioId(item.id);
       setActiveAudioTitle(item.title);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Playback failed.", "error");
@@ -140,6 +142,12 @@ export function AudioPage() {
     try {
       await mediaApi.deleteAudio(id);
       setAudioList((prev) => prev.filter((x) => x.id !== id));
+      if (activeAudioId === id) {
+        if (activeAudioUrl) URL.revokeObjectURL(activeAudioUrl);
+        setActiveAudioUrl(null);
+        setActiveAudioId(null);
+        setActiveAudioTitle("");
+      }
       showToast("Audio file deleted.", "info");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Delete failed.", "error");

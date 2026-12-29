@@ -55,7 +55,16 @@ export function TranslationPage() {
   async function handleTranslate(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!sourceText.trim()) return;
+    const trimmed = sourceText.trim();
+    if (!trimmed) return;
+    if (trimmed.length > 15000) {
+      showToast("Source text exceeds the 15,000-character translation limit.", "error");
+      return;
+    }
+    if (sourceLang !== "auto" && sourceLang === targetLang) {
+      showToast("Source and target languages must be different.", "error");
+      return;
+    }
     if (backendAvailability !== "online") {
       showToast(
         "Live Indic translation is temporarily unavailable while the backend is sleeping or offline.",
@@ -147,6 +156,7 @@ export function TranslationPage() {
                 className="w-full h-10 px-3 text-sm bg-white border border-zinc-200 rounded-lg"
               >
                 <option value="auto">Auto Detect</option>
+                <option value="en-IN">English (India) (en-IN)</option>
 
                 {languages.map((l) => (
                   <option key={l.code} value={l.code}>
@@ -201,14 +211,20 @@ export function TranslationPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Textarea
-              label="Source Research Text"
-              rows={9}
-              value={sourceText}
-              onChange={(e) => setSourceText(e.target.value)}
-              placeholder="Paste an abstract, methodology section, or summary here..."
-              required
-            />
+            <div>
+              <Textarea
+                label="Source Research Text"
+                rows={9}
+                maxLength={15000}
+                value={sourceText}
+                onChange={(e) => setSourceText(e.target.value)}
+                placeholder="Paste an abstract, methodology section, or summary here..."
+                required
+              />
+              <p className="text-[11px] text-ink-muted mt-1 text-right">
+                {sourceText.length.toLocaleString()} / 15,000 chars
+              </p>
+            </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -220,9 +236,13 @@ export function TranslationPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard.writeText(translatedText);
-                      setCopied(true);
-                      window.setTimeout(() => setCopied(false), 2000);
+                      navigator.clipboard
+                        ?.writeText(translatedText)
+                        .then(() => {
+                          setCopied(true);
+                          window.setTimeout(() => setCopied(false), 2000);
+                        })
+                        .catch(() => showToast("Clipboard permission unavailable.", "error"));
                     }}
                     className="inline-flex items-center gap-1 text-xs text-brand-700 hover:underline"
                   >

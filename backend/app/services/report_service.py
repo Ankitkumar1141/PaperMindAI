@@ -64,7 +64,7 @@ def _build_pdf_bytes(title: str, sections: list[tuple[str, list[str]]], table_da
     )
 
     story = [
-        Paragraph("IndicResearchMind Academic Report", styles["Italic"]),
+        Paragraph("PaperMindAI Academic Report", styles["Italic"]),
         Spacer(1, 4),
         Paragraph(escape(title), title_style),
         Spacer(1, 8),
@@ -107,7 +107,7 @@ def _build_docx_bytes(title: str, sections: list[tuple[str, list[str]]], table_d
     from docx.shared import Pt
 
     document = Document()
-    subtitle = document.add_paragraph("IndicResearchMind Academic Report")
+    subtitle = document.add_paragraph("PaperMindAI Academic Report")
     subtitle.runs[0].italic = True
     heading = document.add_heading(title, level=1)
     for run in heading.runs:
@@ -252,9 +252,14 @@ class ReportService:
             storage_key=storage_key,
             file_size_bytes=len(content_bytes),
         )
-        db.add(record)
-        await db.commit()
-        await db.refresh(record)
+        try:
+            db.add(record)
+            await db.commit()
+            await db.refresh(record)
+        except Exception:
+            await db.rollback()
+            await storage_service.delete_file(storage_key)
+            raise
         return record
 
     async def list_reports(self, db: AsyncSession, user_id: str) -> list[GeneratedReport]:

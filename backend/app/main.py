@@ -28,6 +28,7 @@ from app.routes import (
     translation,
 )
 from app.services.paper_service import paper_service
+from app.services.sarvam_client import sarvam_client
 from app.utils.memory_monitor import memory_monitor
 
 settings = get_settings()
@@ -57,6 +58,7 @@ async def lifespan(app: FastAPI):
     )
     yield
     await paper_service.cancel_background_tasks()
+    await sarvam_client.aclose()
     await engine.dispose()
     logger.info("Shutdown complete | Peak RSS: %.2f MB", memory_monitor.peak_rss_mb)
 

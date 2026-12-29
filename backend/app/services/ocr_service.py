@@ -122,9 +122,14 @@ class OcrService:
             raise
         except Exception as exc:
             logger.exception("Sarvam Doc AI OCR failed")
+            detail = (
+                f"Sarvam Document AI OCR failed: {exc}"
+                if settings.DEBUG
+                else "Sarvam Document AI OCR failed to process the document."
+            )
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Sarvam Document AI OCR failed: {exc}",
+                detail=detail,
             ) from exc
         finally:
             if sliced_path is not None:

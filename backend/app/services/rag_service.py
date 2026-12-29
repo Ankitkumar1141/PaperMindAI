@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +19,22 @@ from app.services.vector_service import vector_service
 class RagService:
     """Manages research conversations and grounded Q&A with verified source citations."""
 
+    async def _filter_owned_paper_ids(
+        self, db: AsyncSession, user_id: str, paper_ids: list[str]
+    ) -> list[str]:
+        if not paper_ids:
+            return []
+        valid_rows = (
+            await db.execute(
+                select(ResearchPaper.id).where(
+                    ResearchPaper.user_id == user_id,
+                    ResearchPaper.id.in_(paper_ids),
+                )
+            )
+        ).scalars().all()
+        valid_set = set(valid_rows)
+        return [pid for pid in dict.fromkeys(paper_ids) if pid in valid_set]
+
     async def create_conversation(
         self,
         db: AsyncSession,
@@ -24,16 +42,7 @@ class RagService:
         title: str,
         paper_ids: list[str],
     ) -> Conversation:
-        if paper_ids:
-            valid_rows = (
-                await db.execute(
-                    select(ResearchPaper.id).where(
-                        ResearchPaper.user_id == user.id,
-                        ResearchPaper.id.in_(paper_ids),
-                    )
-                )
-            ).scalars().all()
-            paper_ids = list(valid_rows)
+        paper_ids = await self._filter_owned_paper_ids(db, user.id, paper_ids)
 
         conv = Conversation(user_id=user.id, title=title.strip(), paper_ids=paper_ids)
         db.add(conv)
@@ -96,10 +105,13 @@ class RagService:
         top_k: int = 6,
     ) -> tuple[Message, Message]:
         conv = await self.get_conversation(db, user.id, conversation_id)
-        target_paper_ids = paper_ids if paper_ids is not None else (conv.paper_ids or None)
-
-        if paper_ids is not None and paper_ids != conv.paper_ids:
-            conv.paper_ids = paper_ids
+        if paper_ids is not None:
+            owned_paper_ids = await self._filter_owned_paper_ids(db, user.id, paper_ids)
+            target_paper_ids = owned_paper_ids or None
+            if owned_paper_ids != conv.paper_ids:
+                conv.paper_ids = owned_paper_ids
+        else:
+            target_paper_ids = conv.paper_ids or None
 
         # Persist user message first
         user_msg = Message(
@@ -121,6 +133,7 @@ class RagService:
             query_vector=query_vec,
             top_k=top_k,
             paper_ids=target_paper_ids,
+            min_score=0.05,
         )
 
         if not hits:
@@ -189,7 +202,7 @@ class RagService:
         )
 
         system_prompt = (
-            "You are IndicResearchMind, a rigorous academic research assistant. "
+            "You are PaperMindAI, a rigorous academic research assistant. "
             "Answer ONLY using the provided verified paper excerpts. "
             "Cite claims inline using [Source N] matching the exact source numbers provided. "
             "Never invent citations, page numbers, authors, or facts not present in the sources. "
@@ -223,14 +236,13 @@ class RagService:
 
         # Filter citations strictly to indices grounded in our retrieved list
         cited_indices = result.get("cited_source_indices")
-        if isinstance(cited_indices, list) and cited_indices:
-            selected_citations = [
-                valid_citations[i - 1]
-                for i in cited_indices
-                if isinstance(i, int) and 1 <= i <= len(valid_citations)
-            ]
-            if not selected_citations:
-                selected_citations = valid_citations
+        if isinstance(cited_indices, list):
+            seen_indices: set[int] = set()
+            selected_citations = []
+            for i in cited_indices:
+                if isinstance(i, int) and 1 <= i <= len(valid_citations) and i not in seen_indices:
+                    seen_indices.add(i)
+                    selected_citations.append(valid_citations[i - 1])
         else:
             selected_citations = valid_citations
 
@@ -242,6 +254,7 @@ class RagService:
 
         if conv.title == "New Research Session":
             conv.title = question.strip()[:80]
+        conv.updated_at = datetime.now(UTC)
 
         assistant_msg = Message(
             conversation_id=conv.id,

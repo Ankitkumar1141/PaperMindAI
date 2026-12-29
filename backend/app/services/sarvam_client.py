@@ -22,6 +22,10 @@ _JSON_BLOCK_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", re.IGNORECASE)
 class SarvamServiceClient:
     """Thin, validated wrapper around the official sarvamai Python SDK."""
 
+    def __init__(self) -> None:
+        self._async_client: AsyncSarvamAI | None = None
+        self._async_client_sig: tuple[str, int] | None = None
+
     def _require_api_key(self) -> str:
         key = get_settings().SARVAM_API_KEY.strip()
         if not key or key == "your_sarvam_api_key_here":
@@ -44,10 +48,28 @@ class SarvamServiceClient:
         from sarvamai import AsyncSarvamAI
 
         settings = get_settings()
-        return AsyncSarvamAI(
-            api_subscription_key=self._require_api_key(),
-            timeout=float(settings.SARVAM_TIMEOUT_SECONDS),
-        )
+        key = self._require_api_key()
+        sig = (key, settings.SARVAM_TIMEOUT_SECONDS)
+        if self._async_client is None or self._async_client_sig != sig:
+            self._async_client = AsyncSarvamAI(
+                api_subscription_key=key,
+                timeout=float(settings.SARVAM_TIMEOUT_SECONDS),
+            )
+            self._async_client_sig = sig
+        return self._async_client
+
+    async def aclose(self) -> None:
+        """Close cached async HTTP client resources on application shutdown."""
+        if self._async_client is not None:
+            close_fn = getattr(self._async_client, "close", None) or getattr(
+                self._async_client, "aclose", None
+            )
+            if callable(close_fn):
+                res = close_fn()
+                if hasattr(res, "__await__"):
+                    await res
+            self._async_client = None
+            self._async_client_sig = None
 
     async def chat_completion(
         self,
@@ -72,9 +94,14 @@ class SarvamServiceClient:
             raise
         except Exception as exc:
             logger.exception("Sarvam chat completion error")
+            detail = (
+                f"Sarvam AI chat request failed: {exc}"
+                if settings.DEBUG
+                else "Sarvam AI chat service failed to process the request."
+            )
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Sarvam AI chat request failed: {exc}",
+                detail=detail,
             ) from exc
 
 

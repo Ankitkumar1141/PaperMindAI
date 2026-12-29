@@ -38,6 +38,10 @@ export function SettingsPage() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (fullName.trim().length < 2) {
+      showToast("Display name must be at least 2 characters.", "error");
+      return;
+    }
     if (backendAvailability !== "online") {
       showToast(
         "AI backend is currently unavailable. Wake the backend first to save profile preferences.",
@@ -102,9 +106,13 @@ export function SettingsPage() {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  navigator.clipboard.writeText(visitorId);
-                  setCopiedId(true);
-                  window.setTimeout(() => setCopiedId(false), 2000);
+                  navigator.clipboard
+                    ?.writeText(visitorId)
+                    .then(() => {
+                      setCopiedId(true);
+                      window.setTimeout(() => setCopiedId(false), 2000);
+                    })
+                    .catch(() => showToast("Clipboard permission unavailable.", "error"));
                 }}
                 icon={copiedId ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               >

@@ -33,8 +33,14 @@ services:
         value: ./models/all-MiniLM-L6-v2-onnx
       - key: EMBEDDING_BATCH_SIZE
         value: "8"
+      - key: EMBEDDING_MAX_LENGTH
+        value: "256"
       - key: VECTOR_ADD_BATCH_SIZE
         value: "32"
+      - key: FAISS_CACHE_MAX_USERS
+        value: "5"
+      - key: RATE_LIMIT_REQUESTS_PER_MINUTE
+        value: "60"
       - key: MAX_CONCURRENT_PROCESSING
         value: "1"
       - key: MAX_DOCUMENT_SIZE_MB

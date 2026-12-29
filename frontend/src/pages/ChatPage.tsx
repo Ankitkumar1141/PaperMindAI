@@ -10,6 +10,7 @@ import {
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Modal } from "../components/ui/Modal";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -33,6 +34,8 @@ export function ChatPage() {
   const [sending, setSending] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [newModalOpen, setNewModalOpen] = useState(false);
+  const [deleteConvTarget, setDeleteConvTarget] = useState<Conversation | null>(null);
+  const [deletingConv, setDeletingConv] = useState(false);
 
   const isDemoMode = appMode === "demo";
 
@@ -114,8 +117,14 @@ export function ChatPage() {
     }
   }
 
-  async function handleDeleteConversation(convId: string) {
-    if (isDemoMode || convId.startsWith("demo-")) return;
+  async function confirmDeleteConversation() {
+    if (!deleteConvTarget) return;
+    const convId = deleteConvTarget.id;
+    if (isDemoMode || convId.startsWith("demo-")) {
+      setDeleteConvTarget(null);
+      return;
+    }
+    setDeletingConv(true);
     try {
       await chatApi.deleteConversation(convId);
       const remaining = conversations.filter((c) => c.id !== convId);
@@ -127,9 +136,12 @@ export function ChatPage() {
           setActiveConv(null);
         }
       }
+      setDeleteConvTarget(null);
       showToast("Conversation deleted.", "info");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Delete failed.", "error");
+    } finally {
+      setDeletingConv(false);
     }
   }
 
@@ -184,9 +196,13 @@ export function ChatPage() {
   }
 
   function copyAnswer(msgId: string, content: string) {
-    navigator.clipboard.writeText(content);
-    setCopiedId(msgId);
-    window.setTimeout(() => setCopiedId(null), 2000);
+    navigator.clipboard
+      ?.writeText(content)
+      .then(() => {
+        setCopiedId(msgId);
+        window.setTimeout(() => setCopiedId(null), 2000);
+      })
+      .catch(() => showToast("Clipboard permission unavailable.", "error"));
   }
 
   function togglePaperSelection(pid: string) {
@@ -264,7 +280,7 @@ export function ChatPage() {
                       {c.title}
                     </button>
                     <button
-                      onClick={() => handleDeleteConversation(c.id)}
+                      onClick={() => setDeleteConvTarget(c)}
                       className="text-zinc-400 hover:text-red-600 p-0.5"
                       aria-label="Delete conversation"
                     >
@@ -490,6 +506,14 @@ export function ChatPage() {
           </div>
         </div>
       </Modal>
+      <ConfirmDialog
+        open={Boolean(deleteConvTarget)}
+        title="Delete Conversation?"
+        message={`This permanently removes "${deleteConvTarget?.title}" and its message history.`}
+        loading={deletingConv}
+        onConfirm={confirmDeleteConversation}
+        onCancel={() => setDeleteConvTarget(null)}
+      />
     </div>
   );
 }

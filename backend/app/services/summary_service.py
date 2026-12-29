@@ -11,29 +11,9 @@ from app.models.summary import Summary
 from app.models.user import User
 from app.services.paper_service import paper_service
 from app.services.sarvam_client import sarvam_client
+from app.utils.chunking import select_representative_chunks
 
-
-def _select_representative_chunks(chunks: list[PaperChunk], max_chars: int = 16000) -> str:
-    """Select evenly spaced chunks across the paper within a bounded prompt budget."""
-    if not chunks:
-        return ""
-    if len(chunks) <= 14:
-        selected = chunks
-    else:
-        step = max(1, len(chunks) // 14)
-        selected = chunks[::step][:14]
-        if chunks[-1] not in selected:
-            selected[-1] = chunks[-1]
-
-    parts: list[str] = []
-    total = 0
-    for c in selected:
-        block = f"[Page {c.page_number}] {c.content}"
-        if total + len(block) > max_chars:
-            break
-        parts.append(block)
-        total += len(block)
-    return "\n\n".join(parts)
+_select_representative_chunks = select_representative_chunks
 
 
 class SummaryService:

@@ -84,9 +84,14 @@ class TranslationService:
             raise
         except Exception as exc:
             logger.exception("Sarvam translation failed")
+            detail = (
+                f"Sarvam translation failed: {exc}"
+                if settings.DEBUG
+                else "Sarvam translation service failed. Please try again shortly."
+            )
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Sarvam translation failed: {exc}",
+                detail=detail,
             ) from exc
 
         return "\n".join(translated_parts), detected_source, len(segments)

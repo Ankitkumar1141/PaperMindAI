@@ -14,15 +14,17 @@ class TextChunk:
     token_count: int
 
 
-_WHITESPACE_RE = re.compile(r"\s+")
+_HORIZONTAL_WS_RE = re.compile(r"[ \t\f\v]+")
+_MULTI_NEWLINE_RE = re.compile(r"\n{3,}")
 
 
 def clean_extracted_text(text: str) -> str:
-    """Normalize whitespace and strip control characters."""
+    """Normalize horizontal whitespace and control characters while preserving paragraph breaks."""
     if not text:
         return ""
-    cleaned = text.replace("\x00", " ")
-    return _WHITESPACE_RE.sub(" ", cleaned).strip()
+    cleaned = text.replace("\x00", " ").replace("\r\n", "\n").replace("\r", "\n")
+    lines = [_HORIZONTAL_WS_RE.sub(" ", line).strip() for line in cleaned.split("\n")]
+    return _MULTI_NEWLINE_RE.sub("\n\n", "\n".join(lines)).strip()
 
 
 def chunk_pages(
@@ -47,11 +49,14 @@ def chunk_pages(
                 return chunks
 
             end = min(start + chunk_size_chars, length)
-            # Prefer breaking on a sentence or word boundary when possible
+            # Prefer breaking on paragraph, newline, sentence, or word boundaries
             if end < length:
+                search_start = start + chunk_size_chars // 2
                 boundary = max(
-                    text.rfind(". ", start + chunk_size_chars // 2, end),
-                    text.rfind(" ", start + chunk_size_chars // 2, end),
+                    text.rfind("\n\n", search_start, end),
+                    text.rfind("\n", search_start, end),
+                    text.rfind(". ", search_start, end),
+                    text.rfind(" ", search_start, end),
                 )
                 if boundary > start:
                     end = boundary + 1
@@ -74,3 +79,28 @@ def chunk_pages(
             start = max(end - overlap_chars, start + 1)
 
     return chunks
+
+
+def select_representative_chunks(chunks: list, max_chars: int = 16000) -> str:
+    """Select evenly spaced chunks across a paper within a bounded prompt budget."""
+    if not chunks:
+        return ""
+    if len(chunks) <= 14:
+        selected = chunks
+    else:
+        step = max(1, len(chunks) // 14)
+        selected = list(chunks[::step][:14])
+        if chunks[-1] not in selected:
+            selected[-1] = chunks[-1]
+
+    parts: list[str] = []
+    total = 0
+    for c in selected:
+        block = f"[Page {c.page_number}] {c.content}"
+        if total + len(block) > max_chars:
+            if not parts and max_chars > 20:
+                parts.append(block[:max_chars].rstrip())
+            break
+        parts.append(block)
+        total += len(block)
+    return "\n\n".join(parts)

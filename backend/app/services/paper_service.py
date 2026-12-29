@@ -30,6 +30,13 @@ from app.utils.validators import validate_pdf_upload
 logger = logging.getLogger(__name__)
 
 _ACTIVE_STATUSES = {"pending", "processing", "queued"}
+_ALLOWED_SORT_COLUMNS = {
+    "created_at": ResearchPaper.created_at,
+    "updated_at": ResearchPaper.updated_at,
+    "title": ResearchPaper.title,
+    "page_count": ResearchPaper.page_count,
+    "file_size_bytes": ResearchPaper.file_size_bytes,
+}
 
 
 class PaperService:
@@ -230,7 +237,7 @@ class PaperService:
             logger.exception("Unexpected error uploading paper %s", paper_id)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Paper upload failed: {exc}",
+                detail="Paper upload failed due to an internal error.",
             ) from exc
         finally:
             tmp_path.unlink(missing_ok=True)
@@ -360,10 +367,8 @@ class PaperService:
         paper.is_scanned = extraction.is_scanned
         if not paper.authors and extraction.authors_hint:
             paper.authors = extraction.authors_hint[:500]
-        if (
-            extraction.title_hint
-            and paper.title == Path(paper.original_filename).stem.replace("_", " ")
-        ):
+        default_title = Path(paper.original_filename).stem.replace("_", " ").strip()[:400]
+        if extraction.title_hint and paper.title == default_title:
             paper.title = extraction.title_hint[:400]
 
         job.total_pages = extraction.page_count
@@ -405,7 +410,7 @@ class PaperService:
 
         if not chunks:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=(
                     "No extractable text found in PDF. If this is a scanned document, "
                     "configure SARVAM_API_KEY and run OCR."
@@ -479,19 +484,24 @@ class PaperService:
         if language:
             paper.language = language
 
-        paper.status = "pending"
-        paper.error_message = None
-        job = ProcessingJob(
-            user_id=user.id,
-            paper_id=paper.id,
-            job_type="ocr" if force_ocr else "reprocess",
-            status="queued",
-            progress_pct=5,
-        )
-        db.add(job)
-        await db.commit()
-        await db.refresh(paper)
-        await db.refresh(job)
+        self._active_paper_ids.add(paper.id)
+        try:
+            paper.status = "pending"
+            paper.error_message = None
+            job = ProcessingJob(
+                user_id=user.id,
+                paper_id=paper.id,
+                job_type="ocr" if force_ocr else "reprocess",
+                status="queued",
+                progress_pct=5,
+            )
+            db.add(job)
+            await db.commit()
+            await db.refresh(paper)
+            await db.refresh(job)
+        except Exception:
+            self._active_paper_ids.discard(paper.id)
+            raise
 
         self._schedule_background_processing(
             paper_id=paper.id,
@@ -572,7 +582,7 @@ class PaperService:
                 | ResearchPaper.abstract.ilike(like)
             )
 
-        order_col = getattr(ResearchPaper, sort_by, ResearchPaper.created_at)
+        order_col = _ALLOWED_SORT_COLUMNS.get(sort_by, ResearchPaper.created_at)
         stmt = stmt.order_by(order_col.asc() if sort_dir == "asc" else order_col.desc())
         return list((await db.execute(stmt)).scalars().all())
 
