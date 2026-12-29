@@ -48,18 +48,30 @@ def _split_tts_chunks(text: str, max_chars: int = 450) -> list[str]:
 
 def _concat_wav_segments(wav_segments: list[bytes]) -> bytes:
     """Concatenate multiple WAV payloads cleanly using Python's stdlib wave module."""
+    if not wav_segments:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Sarvam TTS returned empty audio segments.",
+        )
     if len(wav_segments) == 1:
         return wav_segments[0]
 
     out_buf = io.BytesIO()
-    with wave.open(out_buf, "wb") as out_wav:
-        params_set = False
-        for seg in wav_segments:
-            with wave.open(io.BytesIO(seg), "rb") as in_wav:
-                if not params_set:
-                    out_wav.setparams(in_wav.getparams())
-                    params_set = True
-                out_wav.writeframes(in_wav.readframes(in_wav.getnframes()))
+    try:
+        with wave.open(out_buf, "wb") as out_wav:
+            params_set = False
+            for seg in wav_segments:
+                with wave.open(io.BytesIO(seg), "rb") as in_wav:
+                    if not params_set:
+                        out_wav.setparams(in_wav.getparams())
+                        params_set = True
+                    out_wav.writeframes(in_wav.readframes(in_wav.getnframes()))
+    except (wave.Error, EOFError) as exc:
+        logger.warning("Failed concatenating WAV audio segments: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Received invalid WAV audio data from TTS service.",
+        ) from exc
     return out_buf.getvalue()
 
 
@@ -125,9 +137,14 @@ class AudioService:
             raise
         except Exception as exc:
             logger.exception("Sarvam TTS failed")
+            detail = (
+                f"Sarvam TTS failed: {exc}"
+                if settings.DEBUG
+                else "Sarvam TTS audio synthesis failed. Please try again shortly."
+            )
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Sarvam TTS failed: {exc}",
+                detail=detail,
             ) from exc
 
         combined_wav = _concat_wav_segments(wav_chunks)
@@ -148,9 +165,14 @@ class AudioService:
             file_size_bytes=len(combined_wav),
             status="completed",
         )
-        db.add(record)
-        await db.commit()
-        await db.refresh(record)
+        try:
+            db.add(record)
+            await db.commit()
+            await db.refresh(record)
+        except Exception:
+            await db.rollback()
+            await storage_service.delete_file(storage_key)
+            raise
         return record
 
     async def list_audio_files(self, db: AsyncSession, user_id: str) -> list[AudioFile]:

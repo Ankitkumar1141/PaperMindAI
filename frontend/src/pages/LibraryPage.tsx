@@ -218,11 +218,35 @@ export function LibraryPage() {
     setUploadOpen(true);
   }
 
+  function resetUploadForm() {
+    setSelectedFile(null);
+    setTitle("");
+    setAuthors("");
+    setYear("");
+    setVenue("");
+    setTags("");
+    setLanguage("en-IN");
+    setUseOcr(true);
+  }
+
+  function closeUploadModal() {
+    if (uploading) return;
+    setUploadOpen(false);
+    resetUploadForm();
+  }
+
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedFile) {
       showToast("Please select a PDF file.", "error");
       return;
+    }
+    if (year.trim()) {
+      const parsedYear = Number(year.trim());
+      if (!Number.isInteger(parsedYear) || parsedYear < 1900 || parsedYear > 2100) {
+        showToast("Publication year must be between 1900 and 2100.", "error");
+        return;
+      }
     }
     if (backendAvailability === "unavailable") {
       showToast(
@@ -261,12 +285,7 @@ export function LibraryPage() {
         showToast("Paper uploaded, extracted, and indexed successfully.", "success");
       }
       setUploadOpen(false);
-      setSelectedFile(null);
-      setTitle("");
-      setAuthors("");
-      setYear("");
-      setVenue("");
-      setTags("");
+      resetUploadForm();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Upload failed.", "error");
     } finally {
@@ -605,7 +624,7 @@ export function LibraryPage() {
         open={uploadOpen}
         title="Upload Research Paper"
         subtitle="PDFs are streamed safely to backend storage and indexed with 384-d ONNX vectors."
-        onClose={() => setUploadOpen(false)}
+        onClose={closeUploadModal}
       >
         <form onSubmit={handleUpload} className="space-y-4">
           {backendAvailability === "unavailable" && (
@@ -649,6 +668,8 @@ export function LibraryPage() {
             <Input
               label="Year"
               type="number"
+              min={1900}
+              max={2100}
               value={year}
               onChange={(e) => setYear(e.target.value)}
               placeholder="2024"
@@ -674,9 +695,14 @@ export function LibraryPage() {
                 <option value="en-IN">English (en-IN)</option>
                 <option value="hi-IN">Hindi (hi-IN)</option>
                 <option value="bn-IN">Bengali (bn-IN)</option>
+                <option value="gu-IN">Gujarati (gu-IN)</option>
+                <option value="kn-IN">Kannada (kn-IN)</option>
+                <option value="ml-IN">Malayalam (ml-IN)</option>
+                <option value="mr-IN">Marathi (mr-IN)</option>
+                <option value="od-IN">Odia (od-IN)</option>
+                <option value="pa-IN">Punjabi (pa-IN)</option>
                 <option value="ta-IN">Tamil (ta-IN)</option>
                 <option value="te-IN">Telugu (te-IN)</option>
-                <option value="mr-IN">Marathi (mr-IN)</option>
               </select>
             </div>
           </div>
@@ -707,7 +733,7 @@ export function LibraryPage() {
             )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" type="button" onClick={() => setUploadOpen(false)}>
+            <Button variant="outline" type="button" onClick={closeUploadModal}>
               Cancel
             </Button>
             <Button type="submit" loading={uploading}>

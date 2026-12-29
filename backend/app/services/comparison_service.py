@@ -10,7 +10,7 @@ from app.models.comparison import Comparison
 from app.models.paper import PaperChunk, ResearchPaper
 from app.models.user import User
 from app.services.sarvam_client import sarvam_client
-from app.services.summary_service import _select_representative_chunks
+from app.utils.chunking import select_representative_chunks
 
 
 class ComparisonService:
@@ -61,7 +61,7 @@ class ComparisonService:
                 .scalars()
                 .all()
             )
-            excerpt = _select_representative_chunks(chunks, max_chars=per_paper_budget)
+            excerpt = select_representative_chunks(chunks, max_chars=per_paper_budget)
             paper_blocks.append(
                 f"=== PAPER ID: {p.id} | TITLE: {p.title} ===\n{excerpt}"
             )
@@ -89,25 +89,42 @@ class ComparisonService:
 
         paper_map = {p.id: p.title for p in papers}
         raw_matrix = data.get("comparison_matrix") or []
-        clean_matrix: list[dict] = []
+        matrix_by_pid: dict[str, dict] = {}
         for idx, row in enumerate(raw_matrix):
             if not isinstance(row, dict):
                 continue
             pid = str(row.get("paper_id") or (papers[idx].id if idx < len(papers) else ""))
-            ptitle = paper_map.get(pid, str(row.get("paper_title") or "Paper"))
-            clean_matrix.append(
+            if pid not in paper_map or pid in matrix_by_pid:
+                continue
+            matrix_by_pid[pid] = {
+                "paper_id": pid,
+                "paper_title": paper_map[pid],
+                "objectives": str(row.get("objectives") or "Not specified in extracted excerpts"),
+                "methodologies": str(row.get("methodologies") or "Not specified in extracted excerpts"),
+                "datasets": str(row.get("datasets") or "Not specified in extracted excerpts"),
+                "models": str(row.get("models") or "Not specified in extracted excerpts"),
+                "results": str(row.get("results") or "Not specified in extracted excerpts"),
+                "limitations": str(row.get("limitations") or "Not specified in extracted excerpts"),
+                "contributions": str(row.get("contributions") or "Not specified in extracted excerpts"),
+            }
+
+        clean_matrix: list[dict] = [
+            matrix_by_pid.get(
+                p.id,
                 {
-                    "paper_id": pid,
-                    "paper_title": ptitle,
-                    "objectives": str(row.get("objectives") or "Not specified"),
-                    "methodologies": str(row.get("methodologies") or "Not specified"),
-                    "datasets": str(row.get("datasets") or "Not specified"),
-                    "models": str(row.get("models") or "Not specified"),
-                    "results": str(row.get("results") or "Not specified"),
-                    "limitations": str(row.get("limitations") or "Not specified"),
-                    "contributions": str(row.get("contributions") or "Not specified"),
-                }
+                    "paper_id": p.id,
+                    "paper_title": p.title,
+                    "objectives": "Not specified in extracted excerpts",
+                    "methodologies": "Not specified in extracted excerpts",
+                    "datasets": "Not specified in extracted excerpts",
+                    "models": "Not specified in extracted excerpts",
+                    "results": "Not specified in extracted excerpts",
+                    "limitations": "Not specified in extracted excerpts",
+                    "contributions": "Not specified in extracted excerpts",
+                },
             )
+            for p in papers
+        ]
 
         comp = Comparison(
             user_id=user.id,

@@ -10,7 +10,7 @@ from app.models.paper import PaperChunk, ResearchPaper
 from app.models.research_gap import ResearchGapAnalysis
 from app.models.user import User
 from app.services.sarvam_client import sarvam_client
-from app.services.summary_service import _select_representative_chunks
+from app.utils.chunking import select_representative_chunks
 
 
 class ResearchGapService:
@@ -55,7 +55,7 @@ class ResearchGapService:
                 .scalars()
                 .all()
             )
-            excerpt = _select_representative_chunks(chunks, max_chars=per_paper_budget)
+            excerpt = select_representative_chunks(chunks, max_chars=per_paper_budget)
             paper_blocks.append(f"=== PAPER: {p.title} ===\n{excerpt}")
 
         system_prompt = (
@@ -83,28 +83,66 @@ class ResearchGapService:
             max_tokens=2600,
         )
 
+        limitations = [
+            {
+                "limitation": str(x.get("limitation") or "").strip(),
+                "paper_title": str(x.get("paper_title") or "Unknown Paper").strip(),
+                "page_reference": str(x.get("page_reference") or "Unspecified").strip(),
+            }
+            for x in (data.get("existing_limitations") or [])
+            if isinstance(x, dict) and str(x.get("limitation") or "").strip()
+        ]
+        conflicts = [
+            {
+                "topic": str(x.get("topic") or "Finding").strip(),
+                "summary": str(x.get("summary") or "").strip(),
+                "papers_involved": [str(p) for p in (x.get("papers_involved") or []) if str(p).strip()],
+            }
+            for x in (data.get("conflicting_findings") or [])
+            if isinstance(x, dict) and str(x.get("summary") or "").strip()
+        ]
+        opportunities = [
+            {
+                "title": str(x.get("title") or "Research Opportunity").strip(),
+                "rationale": str(x.get("rationale") or "").strip(),
+                "proposed_approach": str(x.get("proposed_approach") or "").strip(),
+            }
+            for x in (data.get("research_opportunities") or [])
+            if isinstance(x, dict) and (str(x.get("title") or "").strip() or str(x.get("rationale") or "").strip())
+        ]
+        claims = [
+            {
+                "claim": str(x.get("claim") or "").strip(),
+                "paper_title": str(x.get("paper_title") or "Unknown Paper").strip(),
+                "page_reference": str(x.get("page_reference") or "Unspecified").strip(),
+            }
+            for x in (data.get("source_supported_claims") or [])
+            if isinstance(x, dict) and str(x.get("claim") or "").strip()
+        ]
+        suggestions = [
+            {
+                "suggestion": str(x.get("suggestion") or "").strip(),
+                "rationale": str(x.get("rationale") or "").strip(),
+                "confidence": str(x.get("confidence") or "Medium").strip(),
+            }
+            for x in (data.get("ai_suggestions") or [])
+            if isinstance(x, dict) and str(x.get("suggestion") or "").strip()
+        ]
+
         analysis = ResearchGapAnalysis(
             user_id=user.id,
             title=(title or str(data.get("title") or "Research Gap Analysis")).strip()[:300],
             paper_ids=[p.id for p in papers],
             overview=str(data.get("overview") or "").strip(),
-            common_themes=[str(x) for x in (data.get("common_themes") or [])],
-            existing_limitations=[
-                x for x in (data.get("existing_limitations") or []) if isinstance(x, dict)
+            common_themes=[str(x).strip() for x in (data.get("common_themes") or []) if str(x).strip()],
+            existing_limitations=limitations,
+            conflicting_findings=conflicts,
+            unexplored_directions=[
+                str(x).strip() for x in (data.get("unexplored_directions") or []) if str(x).strip()
             ],
-            conflicting_findings=[
-                x for x in (data.get("conflicting_findings") or []) if isinstance(x, dict)
-            ],
-            unexplored_directions=[str(x) for x in (data.get("unexplored_directions") or [])],
-            research_opportunities=[
-                x for x in (data.get("research_opportunities") or []) if isinstance(x, dict)
-            ],
-            source_supported_claims=[
-                x for x in (data.get("source_supported_claims") or []) if isinstance(x, dict)
-            ],
-            ai_suggestions=[
-                x for x in (data.get("ai_suggestions") or []) if isinstance(x, dict)
-            ],
+            research_opportunities=opportunities,
+            source_supported_claims=claims,
+            ai_suggestions=suggestions,
         )
         db.add(analysis)
         await db.commit()

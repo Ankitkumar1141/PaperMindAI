@@ -1,0 +1,38 @@
+name: Feature Request
+description: Propose a new capability, enhancement, or contributor improvement for PaperMindAI
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Feature Area
+      options:
+        - Frontend UX & Accessibility
+        - Backend API & Storage
+        - AI / RAG / Retrieval Quality
+        - Indic Language & Audio Workflows
+        - Testing & CI/CD
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What limitation or research workflow problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the API, UI, or pipeline change you have in mind. Keep free-tier memory constraints (512 MB RAM) in mind.
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution Interest
+      options:
+        - label: I would like to implement this feature via a Pull Request

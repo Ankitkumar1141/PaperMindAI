@@ -68,8 +68,9 @@ AsyncSessionLocal = async_sessionmaker(
 
 def run_migrations() -> None:
     """Run Alembic migrations to head idempotently without overwriting existing data."""
-    from alembic import command
     from alembic.config import Config
+
+    from alembic import command
 
     backend_dir = Path(__file__).resolve().parents[2]
     alembic_ini = backend_dir / "alembic.ini"

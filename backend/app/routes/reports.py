@@ -65,7 +65,7 @@ async def download_report(
     return FileResponse(
         path=file_path,
         media_type=mime,
-        filename=f"IndicResearchMind_{report.report_type}_{report.id[:8]}.{ext}",
+        filename=f"PaperMindAI_{report.report_type}_{report.id[:8]}.{ext}",
     )
 
 

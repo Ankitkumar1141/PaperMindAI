@@ -19,13 +19,13 @@ os.environ["JWT_SECRET"] = "test-secret-key-at-least-32-bytes-long-12345"
 os.environ["EMBEDDING_MODEL_DIR"] = str(BACKEND_DIR / "models" / "all-MiniLM-L6-v2-onnx")
 os.environ["SARVAM_API_KEY"] = "test-sarvam-key"
 
-import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import get_settings
-from app.core.database import Base, engine as app_engine, get_db
+from app.core.database import Base, get_db
+from app.core.database import engine as app_engine
 from app.main import app
 from app.services.paper_service import paper_service
 

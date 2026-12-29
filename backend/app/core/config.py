@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -45,7 +45,7 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    APP_NAME: str = "IndicResearchMind"
+    APP_NAME: str = "PaperMindAI"
     APP_VERSION: str = "1.0.0"
     ENVIRONMENT: Literal["development", "test", "staging", "production"] = "development"
     DEBUG: bool = False
@@ -97,6 +97,18 @@ class Settings(BaseSettings):
     @classmethod
     def _normalize_db(cls, value: str) -> str:
         return normalize_async_database_url(value)
+
+    @model_validator(mode="after")
+    def _validate_production_security(self) -> Settings:
+        if self.ENVIRONMENT in {"production", "staging"}:
+            if (
+                self.JWT_SECRET == "dev-insecure-change-me-in-production-32bytes"
+                or len(self.JWT_SECRET.strip()) < 32
+            ):
+                raise ValueError(
+                    "JWT_SECRET must be set to a strong secret (>= 32 characters) in production/staging."
+                )
+        return self
 
     @property
     def async_database_url(self) -> str:

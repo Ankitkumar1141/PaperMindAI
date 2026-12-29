@@ -57,7 +57,7 @@ async def upload_paper(
     file: UploadFile = File(...),
     title: str | None = Form(default=None),
     authors: str | None = Form(default=None),
-    publication_year: int | None = Form(default=None),
+    publication_year: int | None = Form(default=None, ge=1900, le=2100),
     venue: str | None = Form(default=None),
     tags: str | None = Form(default=None),
     language: str = Form(default="en-IN"),
@@ -161,7 +161,11 @@ async def update_paper(
     return PaperResponse.model_validate(paper)
 
 
-@router.post("/{paper_id}/reprocess", response_model=PaperDetailResponse)
+@router.post(
+    "/{paper_id}/reprocess",
+    response_model=PaperDetailResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
 async def reprocess_paper(
     paper_id: str,
     force_ocr: bool = Query(default=False),

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import gc
 import logging
+import weakref
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -35,7 +36,17 @@ class VectorService:
 
     def __init__(self) -> None:
         self._cache: OrderedDict[str, UserVectorCacheEntry] = OrderedDict()
-        self._lock = asyncio.Lock()
+        self._locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+            weakref.WeakKeyDictionary()
+        )
+
+    def _get_lock(self) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        lock = self._locks.get(loop)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._locks[loop] = lock
+        return lock
 
     async def _build_user_index(
         self, db: AsyncSession, user_id: str
@@ -98,7 +109,7 @@ class VectorService:
     ) -> UserVectorCacheEntry:
         """Return cached FAISS index for user_id or rebuild it on demand."""
         settings = get_settings()
-        async with self._lock:
+        async with self._get_lock():
             entry = self._cache.get(user_id)
             if entry is not None:
                 self._cache.move_to_end(user_id)
@@ -118,7 +129,7 @@ class VectorService:
 
     async def invalidate_user_index(self, user_id: str) -> None:
         """Drop cached FAISS index for a user so next search rebuilds cleanly."""
-        async with self._lock:
+        async with self._get_lock():
             if user_id in self._cache:
                 del self._cache[user_id]
                 gc.collect()
@@ -146,11 +157,15 @@ class VectorService:
             return []
 
         allowed_papers = set(paper_ids) if paper_ids else None
-        # Fetch wider candidate pool if filtering by paper_ids
-        candidate_k = min(
-            entry.index.ntotal,
-            max(top_k * 5, 40) if allowed_papers else top_k,
-        )
+        # When filtering by paper_ids, scan enough candidates to avoid missing matching papers
+        if allowed_papers:
+            candidate_k = (
+                entry.index.ntotal
+                if entry.index.ntotal <= 5000
+                else min(entry.index.ntotal, max(top_k * 20, 200))
+            )
+        else:
+            candidate_k = min(entry.index.ntotal, top_k)
 
         q = query_vector.reshape(1, -1).astype(np.float32)
         with memory_monitor.track("faiss"):

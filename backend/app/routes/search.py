@@ -72,7 +72,7 @@ async def semantic_search(
     return SemanticSearchResponse(query=payload.query, total_hits=len(hits), hits=hits)
 
 
-@router.post("/rebuild-index")
+@router.post("/rebuild-index", dependencies=[Depends(enforce_rate_limit)])
 async def rebuild_user_index(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

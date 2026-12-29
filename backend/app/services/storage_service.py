@@ -55,7 +55,7 @@ class LocalStorageService:
             logger.exception("Failed writing file to %s", target)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to store file on disk: {exc}",
+                detail="Failed to store file on disk.",
             ) from exc
 
     async def save_file(self, relative_path: str, source_path: Path) -> Path:
@@ -73,7 +73,7 @@ class LocalStorageService:
             logger.exception("Failed copying file to %s", target)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to store uploaded file on disk: {exc}",
+                detail="Failed to store uploaded file on disk.",
             ) from exc
 
     def get_existing_path(self, relative_path: str) -> Path:
@@ -95,7 +95,7 @@ class LocalStorageService:
             logger.exception("Failed reading file %s", target)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to read stored file: {exc}",
+                detail="Failed to read stored file.",
             ) from exc
 
     async def delete_file(self, relative_path: str) -> None:

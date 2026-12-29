@@ -50,8 +50,8 @@ const FEATURES = [
   },
   {
     icon: Languages,
-    title: "22+ Indic Language Translation",
-    desc: "Translate abstracts, insights, and literature notes across Hindi, Bengali, Tamil, Telugu, Marathi, Kannada, and 16 more Indic languages.",
+    title: "10+ Indic Language Translation",
+    desc: "Translate abstracts, insights, and literature notes across Hindi, Bengali, Tamil, Telugu, Marathi, Kannada, Gujarati, Malayalam, Punjabi, and Odia.",
   },
   {
     icon: Headphones,
@@ -99,8 +99,6 @@ const INDIC_LANGUAGES = [
   { name: "Malayalam", native: "മലയാളം", code: "ml-IN" },
   { name: "Punjabi", native: "ਪੰਜਾਬੀ", code: "pa-IN" },
   { name: "Odia", native: "ଓଡ଼ିଆ", code: "od-IN" },
-  { name: "Assamese", native: "অসমীয়া", code: "as-IN" },
-  { name: "Urdu", native: "اردو", code: "ur-IN" },
 ];
 
 export function LandingPage() {
@@ -258,7 +256,7 @@ export function LandingPage() {
                     <div className="p-3 rounded-lg border border-zinc-100 bg-zinc-50/70">
                       <p className="text-[11px] text-ink-muted">Indic Translation</p>
                       <p className="text-xs font-semibold text-ink mt-0.5">
-                        22+ Languages
+                        10+ Indic Languages
                       </p>
                     </div>
                     <div className="p-3 rounded-lg border border-zinc-100 bg-zinc-50/70">

@@ -1,0 +1,57 @@
+name: Bug Report
+description: Report a reproducible bug in PaperMindAI (frontend, backend, or AI pipeline)
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug! Please check existing issues first and avoid sharing any private API keys or sensitive files.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - Frontend (React / Vite)
+        - Backend API (FastAPI)
+        - AI / RAG Pipeline (ONNX / FAISS / Sarvam)
+        - Deployment / CI
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: A clear and concise description of what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Provide exact steps or API requests to reproduce the issue.
+      value: |
+        1. Go to '...'
+        2. Click / send '...'
+        3. See error '...'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python/Node version, browser, or deployment target (local / Render / Vercel).
+      placeholder: "OS: Windows 11 / Ubuntu 22.04 | Python: 3.12 | Node: 20 | Mode: Local / Live"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste relevant console/server logs (ensure no API keys or tokens are included).

@@ -48,7 +48,7 @@ class PdfService:
                 total_bytes += len(chunk)
                 if total_bytes > max_bytes:
                     raise HTTPException(
-                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                         detail=f"File exceeds maximum allowed size of {settings.MAX_DOCUMENT_SIZE_MB} MB.",
                     )
                 tmp.write(chunk)
@@ -81,9 +81,10 @@ class PdfService:
                     try:
                         reader = PdfReader(fh)
                     except Exception as exc:
+                        logger.warning("Failed to parse uploaded PDF %s: %s", pdf_path.name, exc)
                         raise HTTPException(
                             status_code=status.HTTP_400_BAD_REQUEST,
-                            detail=f"Unable to parse PDF file: {exc}",
+                            detail="Unable to parse PDF file. Please verify the file is not corrupted or encrypted.",
                         ) from exc
 
                     page_count = len(reader.pages)

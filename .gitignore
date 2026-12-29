@@ -21,12 +21,18 @@ env/
 
 # Databases & Local Temp Artifacts
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 backend/models/
 backend/uploads/
+backend/test_uploads/
+backend/bench_uploads/
 backend/tmp/
 tmp/
+.coverage
+htmlcov/
 
 # Frontend
 frontend/node_modules/
