@@ -205,14 +205,14 @@ async def test_rag_empty_citations_and_foreign_paper_filter(client, monkeypatch)
         headers=h1,
         files={"file": ("owner.pdf", pdf1, "application/pdf")},
     )
+    p1_id = up1.json()["id"]
+    assert (await wait_for_paper_status(client, h1, p1_id))["status"] == "completed"
     up2 = await client.post(
         "/api/papers/upload",
         headers=h2,
         files={"file": ("other.pdf", pdf2, "application/pdf")},
     )
-    p1_id = up1.json()["id"]
     p2_id = up2.json()["id"]
-    assert (await wait_for_paper_status(client, h1, p1_id))["status"] == "completed"
     assert (await wait_for_paper_status(client, h2, p2_id))["status"] == "completed"
 
     conv = await client.post(
